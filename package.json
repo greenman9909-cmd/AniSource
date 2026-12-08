@@ -1,0 +1,14 @@
+{
+  "name": "anisource",
+  "version": "1.0.0",
+  "description": "Modular open-source extension and media-provider toolkit for anime, manga, manhwa, shorts, and art plugins.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node -e \"import('./sources/index.mjs').then(m => console.log('Loaded sources:', m.SOURCES.map(s => s.id).join(', ')))\""
+  }
+}
