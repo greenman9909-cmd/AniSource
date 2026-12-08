@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-20%2B%20ESM-18181b?style=for-the-badge&logo=node.js&logoColor=ffffff&labelColor=09090b" alt="Node.js 20+" /></a>
   <img src="https://img.shields.io/badge/Dependencies-Zero-18181b?style=for-the-badge&labelColor=09090b" alt="Zero Dependencies" />
-  <a href="#supported-providers"><img src="https://img.shields.io/badge/Providers-7%20Active-e11d48?style=for-the-badge&labelColor=09090b" alt="7 Active Providers" /></a>
+  <a href="#supported-providers"><img src="https://img.shields.io/badge/Providers-8%20Active-e11d48?style=for-the-badge&labelColor=09090b" alt="8 Active Providers" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-18181b?style=for-the-badge&labelColor=09090b" alt="MIT License" /></a>
   <a href="https://ko-fi.com/maximilian54"><img src="https://img.shields.io/badge/Support%20on%20Ko--fi-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Support on Ko-fi" /></a>
 </p>
@@ -42,6 +42,13 @@
       <td><code>anime</code> · <code>hls</code></td>
       <td><a href="sources/anime/kotoplay.mjs"><code>kotoplay.mjs</code></a></td>
       <td><code>/kotoplay/trending</code> · <code>/kotoplay/search?q=</code><br/><code>/kotoplay/series/:routeId</code><br/><code>/kotoplay/resolve?url=&amp;lang=</code></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="assets/logos/animeflv.png" width="36" height="36" alt="AnimeFLV" /></td>
+      <td><strong><a href="https://www3.animeflv.net">AnimeFLV</a></strong><br/><sub>Spanish Anime · Catalog, Embeds &amp; Downloads</sub></td>
+      <td><code>anime</code> · <code>embed</code></td>
+      <td><a href="sources/anime/animeflv.mjs"><code>animeflv.mjs</code></a></td>
+      <td><code>/animeflv/latest</code> · <code>/animeflv/search?q=</code><br/><code>/animeflv/anime/:slug</code><br/><code>/animeflv/episode?slug=&amp;ep=</code></td>
     </tr>
     <tr>
       <td align="center"><img src="assets/logos/reanime.png" width="36" height="36" alt="Reanime" /></td>
@@ -142,8 +149,8 @@ AniSource/
 │   ├── tokens.mjs                # HMAC-signed relay tokens & upstream URL checks
 │   └── upstream.mjs              # Lightweight fetch & user-agent helper
 ├── sources/
-│   ├── index.mjs                 # Central registry exporting all 7 providers + logo metadata
-│   ├── anime/                    # anipm.mjs · kotoplay.mjs · reanime.mjs
+│   ├── index.mjs                 # Central registry exporting all 8 providers + logo metadata
+│   ├── anime/                    # anipm.mjs · kotoplay.mjs · animeflv.mjs · reanime.mjs
 │   ├── manga/                    # manhwaweb.mjs · manga18.mjs
 │   ├── shorts/                   # toonspace.mjs
 │   └── art/                      # rule34.mjs

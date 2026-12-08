@@ -1,6 +1,7 @@
 // language: JavaScript, file: sources/index.mjs, runtime: Node.js 20+, target: AniSource Registry
 export * as anipm from "./anime/anipm.mjs";
 export * as kotoplay from "./anime/kotoplay.mjs";
+export * as animeflv from "./anime/animeflv.mjs";
 export * as reanime from "./anime/reanime.mjs";
 export * as manhwaweb from "./manga/manhwaweb.mjs";
 export * as manga18 from "./manga/manga18.mjs";
@@ -27,6 +28,16 @@ export const SOURCES = [
     kind: "hls",
     routes: ["/kotoplay/trending?page=", "/kotoplay/search?q=", "/kotoplay/series/:routeId", "/kotoplay/servers?chapter=", "/kotoplay/resolve?url=&lang="],
     module: "./anime/kotoplay.mjs",
+  },
+  {
+    id: "animeflv",
+    name: "AnimeFLV",
+    site: "https://www3.animeflv.net",
+    logo: "assets/logos/animeflv.png",
+    category: "anime",
+    kind: "embed",
+    routes: ["/animeflv/latest", "/animeflv/search?q=", "/animeflv/browse", "/animeflv/anime/:slug", "/animeflv/episode?slug=&ep="],
+    module: "./anime/animeflv.mjs",
   },
   {
     id: "reanime",

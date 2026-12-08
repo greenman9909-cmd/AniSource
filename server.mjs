@@ -10,6 +10,7 @@
  *   GET /assets/logos/:file            Provider website icons (PNG)
  *   GET /anipm/*                       anipm.pk anime catalog & Settlar HLS extraction
  *   GET /kotoplay/*                    kotoplay.to anime catalog & MegaPlay HLS extraction
+ *   GET /animeflv/*                    animeflv.net Spanish anime catalog, episodes & servers
  *   GET /reanime/resolve | /sources    reanime.cz HLS extraction
  *   GET /mw/*                          manhwaweb.com catalog, chapters & image proxy
  *   GET /manga18/*                     manga18.me search, title & chapter pages
@@ -22,7 +23,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
-import { SOURCES, anipm, kotoplay, reanime, manhwaweb, manga18, toonspace, rule34 } from "./sources/index.mjs";
+import { SOURCES, anipm, kotoplay, animeflv, reanime, manhwaweb, manga18, toonspace, rule34 } from "./sources/index.mjs";
 
 const PORT = Number(process.env.PORT) || 8788;
 const HOST = process.env.HOST || "127.0.0.1";
@@ -146,6 +147,45 @@ const server = http.createServer(async (req, res) => {
         }));
       }
       return fail(res, 404, "unknown /kotoplay route");
+    }
+
+    /* ---------------- Anime: animeflv.net ---------------- */
+    if (p.startsWith("/animeflv/")) {
+      if (p === "/animeflv/latest") {
+        return json(res, 200, await animeflv.latest());
+      }
+      if (p === "/animeflv/search") {
+        const q = (url.searchParams.get("q") || "").trim();
+        if (!q) return fail(res, 400, "q required");
+        const page = Number(url.searchParams.get("page") || 1);
+        return json(res, 200, await animeflv.search(q, Number.isFinite(page) ? page : 1));
+      }
+      if (p === "/animeflv/browse") {
+        const page = Number(url.searchParams.get("page") || 1);
+        return json(res, 200, await animeflv.browse({
+          q: url.searchParams.get("q") || "",
+          genre: url.searchParams.get("genre") || "",
+          year: url.searchParams.get("year") || "",
+          type: url.searchParams.get("type") || "",
+          status: url.searchParams.get("status") || "",
+          order: url.searchParams.get("order") || "default",
+          page: Number.isFinite(page) ? page : 1,
+        }));
+      }
+      if (p.startsWith("/animeflv/anime/")) {
+        const slug = decodeURIComponent(p.slice("/animeflv/anime/".length));
+        if (!slug) return fail(res, 400, "slug required");
+        return json(res, 200, await animeflv.getAnime(slug));
+      }
+      if (p === "/animeflv/episode") {
+        const targetUrl = url.searchParams.get("url");
+        if (targetUrl) return json(res, 200, await animeflv.getEpisode(targetUrl));
+        const slug = url.searchParams.get("slug");
+        const ep = url.searchParams.get("ep") ?? url.searchParams.get("episode");
+        if (!slug) return fail(res, 400, "url or slug required");
+        return json(res, 200, await animeflv.getEpisode(slug, ep != null ? Number(ep) : undefined));
+      }
+      return fail(res, 404, "unknown /animeflv route");
     }
 
     /* ---------------- Anime: reanime.cz ---------------- */
