@@ -10,9 +10,14 @@
  *   GET /assets/logos/:file            Provider website icons (PNG)
  *   GET /anipm/*                       anipm.pk anime catalog & Settlar HLS extraction
  *   GET /kotoplay/*                    kotoplay.to anime catalog & MegaPlay HLS extraction
+ *   GET /jkanime/*                     jkanime.net Spanish anime catalog, jkplayer HLS & embeds
+ *   GET /tioanime/*                    tioanime.com Spanish anime catalog, episodes & embeds
+ *   GET /monoschinos/*                 monoschinos.st Spanish anime catalog, episodes & embeds
  *   GET /animeflv/*                    animeflv.net Spanish anime catalog, episodes & servers
+ *   GET /hianime/*                     hianime.to + MegaCloud / MegaPlay HLS extraction
  *   GET /reanime/resolve | /sources    reanime.cz HLS extraction
  *   GET /mw/*                          manhwaweb.com catalog, chapters & image proxy
+ *   GET /nexus/*                       nexusscanlation.com catalog, chapters & CDN image proxy
  *   GET /manga18/*                     manga18.me search, title & chapter pages
  *   GET /ts/*                          toon.space animated episodes, shorts & Range stream
  *   GET /r34/*                         rule34.world posts, tags & media stream
@@ -23,7 +28,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
-import { SOURCES, anipm, kotoplay, animeflv, reanime, manhwaweb, manga18, toonspace, rule34 } from "./sources/index.mjs";
+import { SOURCES, anipm, kotoplay, jkanime, tioanime, monoschinos, animeflv, hianime, reanime, manhwaweb, nexus, manga18, toonspace, rule34 } from "./sources/index.mjs";
 
 const PORT = Number(process.env.PORT) || 8788;
 const HOST = process.env.HOST || "127.0.0.1";
@@ -149,6 +154,106 @@ const server = http.createServer(async (req, res) => {
       return fail(res, 404, "unknown /kotoplay route");
     }
 
+    /* ---------------- Anime: jkanime.net ---------------- */
+    if (p.startsWith("/jkanime/")) {
+      if (p === "/jkanime/search") {
+        const q = (url.searchParams.get("q") || "").trim();
+        if (!q) return fail(res, 400, "q required");
+        const page = Number(url.searchParams.get("page") || 1);
+        return json(res, 200, await jkanime.search(q, Number.isFinite(page) ? page : 1));
+      }
+      if (p.startsWith("/jkanime/anime/")) {
+        const slug = decodeURIComponent(p.slice("/jkanime/anime/".length));
+        if (!slug) return fail(res, 400, "slug required");
+        return json(res, 200, await jkanime.getAnime(slug));
+      }
+      if (p === "/jkanime/episode") {
+        const targetUrl = url.searchParams.get("url");
+        if (targetUrl) return json(res, 200, await jkanime.getEpisode(targetUrl));
+        const slug = url.searchParams.get("slug");
+        const ep = Number(url.searchParams.get("ep") ?? url.searchParams.get("episode"));
+        if (!slug || !Number.isFinite(ep)) return fail(res, 400, "url or slug+ep required");
+        return json(res, 200, await jkanime.getEpisode(slug, ep));
+      }
+      return fail(res, 404, "unknown /jkanime route");
+    }
+
+    /* ---------------- Anime: tioanime.com ---------------- */
+    if (p.startsWith("/tioanime/")) {
+      if (p === "/tioanime/latest") return json(res, 200, await tioanime.latest());
+      if (p === "/tioanime/search") {
+        const q = (url.searchParams.get("q") || "").trim();
+        if (!q) return fail(res, 400, "q required");
+        const page = Number(url.searchParams.get("page") || 1);
+        return json(res, 200, await tioanime.search(q, Number.isFinite(page) ? page : 1));
+      }
+      if (p.startsWith("/tioanime/anime/")) {
+        const slug = decodeURIComponent(p.slice("/tioanime/anime/".length));
+        if (!slug) return fail(res, 400, "slug required");
+        return json(res, 200, await tioanime.getAnime(slug));
+      }
+      if (p === "/tioanime/episode") {
+        const targetUrl = url.searchParams.get("url");
+        if (targetUrl) return json(res, 200, await tioanime.getEpisode(targetUrl));
+        const slug = url.searchParams.get("slug");
+        const ep = url.searchParams.get("ep") ?? url.searchParams.get("episode");
+        if (!slug) return fail(res, 400, "url or slug required");
+        return json(res, 200, await tioanime.getEpisode(slug, ep != null ? Number(ep) : undefined));
+      }
+      return fail(res, 404, "unknown /tioanime route");
+    }
+
+    /* ---------------- Anime: monoschinos.st ---------------- */
+    if (p.startsWith("/monoschinos/")) {
+      if (p === "/monoschinos/search") {
+        const q = (url.searchParams.get("q") || "").trim();
+        if (!q) return fail(res, 400, "q required");
+        const page = Number(url.searchParams.get("page") || 1);
+        return json(res, 200, await monoschinos.search(q, Number.isFinite(page) ? page : 1));
+      }
+      if (p.startsWith("/monoschinos/anime/")) {
+        const slug = decodeURIComponent(p.slice("/monoschinos/anime/".length));
+        if (!slug) return fail(res, 400, "slug required");
+        return json(res, 200, await monoschinos.getAnime(slug));
+      }
+      if (p === "/monoschinos/episode") {
+        const ep = url.searchParams.get("url") || url.searchParams.get("ep");
+        if (!ep) return fail(res, 400, "url or ep required");
+        return json(res, 200, await monoschinos.getEpisode(ep));
+      }
+      return fail(res, 404, "unknown /monoschinos route");
+    }
+
+    /* ---------------- Anime: hianime.to + MegaCloud ---------------- */
+    if (p.startsWith("/hianime/")) {
+      if (p === "/hianime/search") {
+        const q = (url.searchParams.get("q") || "").trim();
+        if (!q) return fail(res, 400, "q required");
+        const page = Number(url.searchParams.get("page") || 1);
+        return json(res, 200, await hianime.search(q, Number.isFinite(page) ? page : 1));
+      }
+      if (p.startsWith("/hianime/episodes/")) {
+        const animeId = decodeURIComponent(p.slice("/hianime/episodes/".length));
+        if (!animeId) return fail(res, 400, "animeId required");
+        return json(res, 200, await hianime.getEpisodes(animeId));
+      }
+      if (p.startsWith("/hianime/servers/")) {
+        const epId = decodeURIComponent(p.slice("/hianime/servers/".length));
+        if (!epId) return fail(res, 400, "episodeId required");
+        return json(res, 200, await hianime.getServers(epId));
+      }
+      if (p === "/hianime/sources") {
+        const serverId = url.searchParams.get("serverId");
+        const episodeId = url.searchParams.get("episodeId");
+        const lang = url.searchParams.get("lang") || "sub";
+        const server = url.searchParams.get("server") || "hd-1";
+        const fallback = url.searchParams.get("fallback") === "1";
+        if (!serverId && !episodeId) return fail(res, 400, "serverId or episodeId required");
+        return json(res, 200, await hianime.getSources(serverId || "0", { episodeId, lang, server, fallback: fallback || !serverId }));
+      }
+      return fail(res, 404, "unknown /hianime route");
+    }
+
     /* ---------------- Anime: animeflv.net ---------------- */
     if (p.startsWith("/animeflv/")) {
       if (p === "/animeflv/latest") {
@@ -251,6 +356,50 @@ const server = http.createServer(async (req, res) => {
         return res.end(img.body);
       }
       return fail(res, 404, "unknown /mw route");
+    }
+
+    /* ---------------- Manga & Manhwa: nexusscanlation.com ---------------- */
+    if (p.startsWith("/nexus/")) {
+      if (p === "/nexus/catalog") {
+        const page = Number(url.searchParams.get("page") || 1);
+        return json(res, 200, await nexus.catalog({
+          page: Number.isFinite(page) ? page : 1,
+          order: url.searchParams.get("order") || "popular",
+          type: url.searchParams.get("type") || null,
+        }));
+      }
+      if (p === "/nexus/search") {
+        const q = (url.searchParams.get("q") || "").trim();
+        if (!q) return fail(res, 400, "q required");
+        const page = Number(url.searchParams.get("page") || 1);
+        return json(res, 200, await nexus.search(q, Number.isFinite(page) ? page : 1));
+      }
+      if (p.startsWith("/nexus/series/")) {
+        const slug = decodeURIComponent(p.slice("/nexus/series/".length));
+        if (!slug) return fail(res, 400, "slug required");
+        return json(res, 200, await nexus.series(slug));
+      }
+      if (p.startsWith("/nexus/chapter/")) {
+        const parts = p.slice("/nexus/chapter/".length).split("/").map(decodeURIComponent).filter(Boolean);
+        if (parts.length < 2) return fail(res, 400, "series slug and chapter slug required");
+        return json(res, 200, await nexus.chapter(parts[0], parts[1]));
+      }
+      if (p === "/nexus/img") {
+        const target = url.searchParams.get("u");
+        if (!target) return fail(res, 400, "u required");
+        const img = await nexus.image(target, { range: req.headers.range });
+        const headers = {
+          "content-type": img.type,
+          "cache-control": "public, max-age=86400",
+          "access-control-allow-origin": "*",
+          "accept-ranges": "bytes",
+        };
+        if (img.length) headers["content-length"] = img.length;
+        if (img.range) headers["content-range"] = img.range;
+        res.writeHead(img.status === 206 ? 206 : 200, headers);
+        return res.end(img.body);
+      }
+      return fail(res, 404, "unknown /nexus route");
     }
 
     /* ---------------- Manga: manga18.me ---------------- */
