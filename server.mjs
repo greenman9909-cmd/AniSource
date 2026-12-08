@@ -5,8 +5,11 @@
  *
  * Routes:
  *   GET /health                        Server status
- *   GET /sources                       Registered source modules and route list
+ *   GET /sources                       Registered source modules, logos, and route list
  *   GET /manifest.json                 Stremio-compatible addon manifest skeleton
+ *   GET /assets/logos/:file            Provider website icons (PNG)
+ *   GET /anipm/*                       anipm.pk anime catalog & Settlar HLS extraction
+ *   GET /kotoplay/*                    kotoplay.to anime catalog & MegaPlay HLS extraction
  *   GET /reanime/resolve | /sources    reanime.cz HLS extraction
  *   GET /mw/*                          manhwaweb.com catalog, chapters & image proxy
  *   GET /manga18/*                     manga18.me search, title & chapter pages
@@ -15,11 +18,16 @@
  */
 
 import http from "node:http";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
-import { SOURCES, reanime, manhwaweb, manga18, toonspace, rule34 } from "./sources/index.mjs";
+import { SOURCES, anipm, kotoplay, reanime, manhwaweb, manga18, toonspace, rule34 } from "./sources/index.mjs";
 
 const PORT = Number(process.env.PORT) || 8788;
 const HOST = process.env.HOST || "127.0.0.1";
+const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
+const LOGOS_DIR = join(ROOT_DIR, "assets", "logos");
 
 const json = (res, code, obj, extra = {}) => {
   const body = JSON.stringify(obj, null, 2);
@@ -59,13 +67,85 @@ const server = http.createServer(async (req, res) => {
     if (p === "/manifest.json") {
       return json(res, 200, {
         id: "org.anisource.community",
-        version: "1.0.0",
+        version: "1.1.0",
         name: "AniSource Extension Hub",
         description: "Modular community provider pack for anime, manga, manhwa, and media extensions.",
         resources: ["catalog", "meta", "stream"],
         types: ["anime", "series", "movie"],
         catalogs: [],
       });
+    }
+
+    /* ---------------- Static Provider Logos ---------------- */
+    if (p.startsWith("/assets/logos/")) {
+      const name = p.slice("/assets/logos/".length);
+      if (!/^[a-z0-9_-]+\.png$/i.test(name)) return fail(res, 400, "invalid logo filename");
+      try {
+        const buf = await readFile(join(LOGOS_DIR, name));
+        res.writeHead(200, {
+          "content-type": "image/png",
+          "cache-control": "public, max-age=86400",
+          "access-control-allow-origin": "*",
+        });
+        return res.end(buf);
+      } catch {
+        return fail(res, 404, "logo not found");
+      }
+    }
+
+    /* ---------------- Anime: anipm.pk (Anime Only) ---------------- */
+    if (p.startsWith("/anipm/")) {
+      if (p === "/anipm/search") {
+        const q = (url.searchParams.get("q") || "").trim();
+        if (!q) return fail(res, 400, "q required");
+        return json(res, 200, await anipm.search(q));
+      }
+      if (p.startsWith("/anipm/series/")) {
+        const routeId = decodeURIComponent(p.slice("/anipm/series/".length));
+        if (!routeId) return fail(res, 400, "routeId required");
+        return json(res, 200, await anipm.getSeries(routeId));
+      }
+      if (p === "/anipm/resolve") {
+        const target = url.searchParams.get("url");
+        if (!target) return fail(res, 400, "url required, e.g. /anipm/resolve?url=https://anipm.pk/anime/<route-id>?ep=1");
+        return json(res, 200, await anipm.resolveEpisode(target, {
+          lang: url.searchParams.get("lang") || undefined,
+          server: url.searchParams.get("server") || "both",
+        }));
+      }
+      return fail(res, 404, "unknown /anipm route");
+    }
+
+    /* ---------------- Anime: kotoplay.to ---------------- */
+    if (p.startsWith("/kotoplay/")) {
+      if (p === "/kotoplay/trending") {
+        const page = Number(url.searchParams.get("page") || 1);
+        return json(res, 200, await kotoplay.getTrending(Number.isFinite(page) ? page : 1));
+      }
+      if (p === "/kotoplay/search") {
+        const q = (url.searchParams.get("q") || "").trim();
+        if (!q) return fail(res, 400, "q required");
+        const page = Number(url.searchParams.get("page") || 1);
+        return json(res, 200, await kotoplay.searchTitles(q, Number.isFinite(page) ? page : 1));
+      }
+      if (p.startsWith("/kotoplay/series/")) {
+        const routeId = decodeURIComponent(p.slice("/kotoplay/series/".length));
+        if (!routeId) return fail(res, 400, "routeId required");
+        return json(res, 200, await kotoplay.getSeries(routeId));
+      }
+      if (p === "/kotoplay/servers") {
+        const chapter = url.searchParams.get("chapter");
+        if (!chapter) return fail(res, 400, "chapter required");
+        return json(res, 200, await kotoplay.getServers(chapter));
+      }
+      if (p === "/kotoplay/resolve") {
+        const target = url.searchParams.get("url");
+        if (!target) return fail(res, 400, "url required, e.g. /kotoplay/resolve?url=https://kotoplay.to/watch/<slug>/1");
+        return json(res, 200, await kotoplay.resolveEpisode(target, {
+          lang: url.searchParams.get("lang") || "sub",
+        }));
+      }
+      return fail(res, 404, "unknown /kotoplay route");
     }
 
     /* ---------------- Anime: reanime.cz ---------------- */

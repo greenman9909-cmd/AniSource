@@ -128,3 +128,75 @@ export async function rewriteMedia(text, baseUrl, makeUrl) {
 export function isMasterPlaylist(text) {
   return /#EXT-X-STREAM-INF:|#EXT-X-MEDIA:/.test(text);
 }
+
+function isPrivateIpv4Host(host) {
+  const parts = host.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return false;
+  }
+  const [a, b] = parts;
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a >= 224
+  );
+}
+
+export function isSafeMediaUrl(input) {
+  let url = input;
+  if (!(url instanceof URL)) {
+    try {
+      url = new URL(String(input));
+    } catch {
+      return false;
+    }
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return false;
+  if (url.port && url.port !== '443') return false;
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return false;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return false;
+  if (host.endsWith('.internal') || host.endsWith('.home.arpa')) return false;
+  if (host.includes(':') && (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80'))) {
+    return false;
+  }
+  if (isPrivateIpv4Host(host)) return false;
+  return true;
+}
+
+export function parseManifest(text, baseUrl) {
+  const source = String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const lines = source.split('\n').map((line) => line.trim());
+  const first = lines.find((line) => line.length > 0);
+  if (!first || !first.startsWith('#EXTM3U')) {
+    throw Object.assign(new Error('The playback source did not return an HLS manifest.'), { status: 404, code: 'NO_HLS_SOURCE' });
+  }
+
+  const parsed = parseMaster(source, baseUrl);
+  const variants = parsed.variants.filter((v) => isSafeMediaUrl(v.url)).map((v) => ({
+    url: v.url,
+    ...(v.width && v.height ? { resolution: `${v.width}x${v.height}` } : {}),
+    ...(v.bandwidth ? { bandwidth: v.bandwidth } : {}),
+    ...(v.codecs ? { codecs: v.codecs } : {}),
+  }));
+  const subtitles = parsed.subtitles.filter((t) => isSafeMediaUrl(t.url));
+  const audio = parsed.audio.filter((t) => isSafeMediaUrl(t.url));
+
+  if (variants.length > 0) {
+    return { type: 'master', variants, subtitles, audio };
+  }
+
+  const isMedia = lines.some(
+    (line) =>
+      line.startsWith('#EXTINF:') ||
+      line.startsWith('#EXT-X-TARGETDURATION:') ||
+      line.startsWith('#EXT-X-MEDIA-SEQUENCE:'),
+  );
+  if (isMedia) return { type: 'media', variants: [], subtitles: [], audio: [] };
+
+  throw Object.assign(new Error('The playback source is not a usable HLS playlist.'), { status: 404, code: 'NO_HLS_SOURCE' });
+}
